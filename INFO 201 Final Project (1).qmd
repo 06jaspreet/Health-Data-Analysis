@@ -1,0 +1,594 @@
+---
+title: "Substance Use Across Racial Groups in King County"
+subtitle: "INFO 201"
+author: "Lucy Waddell, Akari Iwamoto, Jaspreet Khatkar"
+format:
+  html:
+    toc : true
+    echo: true
+    embed-resources: true
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+```{r}
+library(tidyverse)
+library(readr)
+
+```
+
+## Intro
+
+Substance abuse is a critical public health crisis across the United
+States, and as students at the University of Washington we have observed
+these issues in our community as well. Because of this, we wanted to
+look at this issue with a closer lens, and try to understand how the
+prevalence of substance use disorders varies across different
+populations based on demographics such as economic stability, healthcare
+access, and more. Research from [PubMed
+Central](https://pmc.ncbi.nlm.nih.gov/articles/PMC11418584/) underlines
+the way that social determinants of health (from things such as Poverty
+Status and Education to Insurance Coverage and Quality of Care) can
+systematically impact substance abuse disorders and outcomes.
+
+We decided to look closer at the intersection between substance outcomes
+and health determinants across different racial and ethnic groups.
+Understanding the patterns between these factors may let us identify
+groups that systematically experience structural inequities in health
+coverage, care access, and substance outcomes.
+
+To accomplish this, for this report we found and analyzed two public
+datasets (county-level health disparity data from King County,
+Washington, and national records from the Treatment Episode Data Set
+(TEDS-A)) to answer our leading research question: **How do demographic
+health disparities and socioeconomic barriers correlate with substance
+use patterns and treatment outcomes across communities?**
+
+## Analysis of Health Disparities and Demographic data in King County
+
+### Questions
+
+We wanted to examine the correlation between demographic features,
+status, and drug-related deaths. This data from the King County
+dashboard contained relevant demographic and disparity indicators that
+allowed us to take a closer look at the following questions:
+
+- What are the rates of extreme poverty (below 200% federal poverty
+  line) across ethnic groups in King County?
+- How do drug-related death rates differ across racial/ethnic groups in
+  King County?
+- Is there a positive correlation between drug-related death rates and
+  extreme poverty for the groups we are examining?
+
+### Health Disparities Data
+
+When searching for data sets that contained features related to both
+substance use and demographic information, we came across the King
+County Community Health Indicators data platform, and found the Health
+Disparity Demographics Dashboard. After looking at the variety of
+indicators and attributes they used for features, we decided to download
+the data and use it for our project.
+
+We decided this data was 'real' because it came from an official county
+website and was published directly by Public Health – Seattle & King
+County (Assessment, Policy Development & Evaluation unit), and it had
+thorough documentation of all the different data sources it drew from,
+as well as descriptions of what certain metrics or variables meant.
+
+This data source drew from multiple different government data sources
+(ACS, BRFSS, and Washington Birth/Death Certificates) and the dashboard
+can be found at [this
+link](https://www.communitiescount.org/health-disparities-dashboard).
+
+To get the actual data file, click on the 'download' icon at the bottom
+of the dashboard and select 'Crosstab' and the 'CSV' for format.
+
+While this data set fit our needs, there are some important limitations
+worth noting. Because this data set is from a dashboard that summarizes
+data, much of the data we use is already summarized or group, as in we
+aren't looking at any individuals or individual observations. The data
+and rate values are all summaries from the range of 2012-2016, and the
+wide race/ethnic groups don't display internal disparities and
+differences across subgroups.
+
+The population we were interested in for our research was very broad -
+all residents in King County. The sample was representative because it
+drew from large government data sources **however** the sample consisted
+of 5-year overall group rates, and therefore we cannot draw individual
+conclusions from it, as well as limits our ability to see variance in
+different years.
+
+When cleaning the data we preserved multiple variables of interest into
+our cleaned data frame to explore, but the key variables used to answer
+our question were race/ethnic group (`Race2`), health/economic metric
+indicator (`Indicator`), and the documented rate(`Rate`).
+
+The data for key variables were primarily from ACS, BRFSS and Death
+Certificates, therefore they were measured by government agencies like
+the Census Bureau and the CDC by continuous household sampling (ACS),
+telephone surveys(BRFSS), and official death certificate files.
+
+#### Data Import
+
+Steps for obtaining the csv are mentioned above, however this data set
+required a little extra work to import. Despite selecting 'csv' as
+format when saving, the file is actually a tsv (a file where tabs are
+the delimiters, not commas). After figuring this out and switching to
+`read_tsv()`, we were still having issues importing the data, and after
+looking up the error we realized that the file was encoded in UTF-16,
+when R was expecting UTF-8. To fix this, we opened the original file in
+TextEdit, saved it with UTF-8 and then used `read_tsv()` with the new
+file, which finally allowed us to import the data.
+
+Note: We got TA approval to use a TSV file once we realized this.
+
+Here you can download the 'csv' file encoded in UTF-8:
+[Download](HealthDisparitiesDashboardbad.csv)
+
+```{r}
+# Dataset 1: Health Disparities Dashboard
+
+health_disp <- read_tsv("HealthDisparitiesDashboardbad.csv")
+
+glimpse(health_disp)
+
+```
+
+#### Data Preparation - Health Disparities Data
+
+To narrow down the data set to indicators that we were interested in
+exploring, we used `filter()` on the `Indicator` column to only keep
+rows with one of the specified indicator values (primarily economic
+barriers and substance-abuse deaths). After selecting the columns we
+wanted to look at (our key variables), we used `pivot_wider()` to change
+the structure of our data table. Originally, each race and indicator
+combo was its own row, so by pivoting, we were able to keep each race as
+1 row, and create a column for each unique indicator value. By changing
+the structure, we make it easier for future analysis between rates for
+different indicators, and it was easier to visually compare rate values
+across demographic groups.
+
+Note: The original data frame had duplicate columns for Race (`Race` and
+`Race2`) as a result of pulling data from different sources. After
+inspecting the differences we noticed that the main difference was the
+term "Black" vs "African American". To decide which column to use, we
+compared the terms used to our second data frame. That data frame used
+"African American" as the label for that ethnic group, therefore we
+chose the column that did the same: `Race2`
+
+```{r}
+
+health_clean <- health_disp |>
+  filter(Indicator %in% c('Below 200% poverty', 'Uninsured', 'Unemployed', 'Drug-related', 'Alcohol-related','Did not see Dr. b/of cost') ) |>
+  select(Race2, Indicator, Rate)|>
+  pivot_wider(names_from = 'Indicator', values_from = 'Rate')
+  
+health_clean |>
+  glimpse()
+```
+
+### Results - Information Visualization
+
+The main thing we wanted to analyze with this data set was the
+correlation between poverty rates (as measured by rates of being below
+200% of the federal poverty line) and drug related death rates across
+ethnic and racial groups in King County.
+
+We do this below using ggplot by creating a scatter plot with aesthetic
+mapping of visual features to the aforementioned key variables. We made
+the choice to use this geometric object because we felt a scatter plot
+clearly showed the different rates for these features in a way where it
+was easy to compare groups.
+
+After creating this scatter plot and altering features such as size to
+make the points more obvious, we decided that it might be difficult or
+cumbersome for some people to have to cross reference the color of every
+point with the key on the right side (in order to identify which group
+it represented). As a result, we researched how to add labels to the
+text points, and found information from [the R graph
+gallery](https://r-graph-gallery.com/275-add-text-labels-with-ggplot2.html)
+that helped us add a `geom_text` layer.
+
+Additional notes about the process of creating the information
+visualization:
+
+- We decided to use `scale_color_viridis_d()` in order to make the color
+  coding more accessible
+
+- Despite being listed in the key, 'Multiple Race' does not have a point
+  on the graph. This is due to a missing value 'N/A' for the Poverty
+  rate feature, however we decided not to remove the line from the key
+  because it keeps a level of transparency about which groups were
+  analyzed and represented in the data set. Additionally, seeing it
+  there without seeing the point explicitly highlights the missing
+  value, and shows the limitation of the data set clearly.
+
+```{r}
+#| fig-alt: "Scatterplot of Health Disparity Data for King County 2012-2016 shows that races with higher rates of extreme poverty tend to have higher rates of drug related deaths."
+
+health_clean |>
+  ggplot(aes(x = `Below 200% poverty`, y = `Drug-related`, color = Race2)) +
+  geom_point(size = 5) +
+  geom_text(
+    aes(label=Race2),
+    size = 3,
+    nudge_x = -0, nudge_y = -3,
+    check_overlap = TRUE
+  ) +
+  theme_minimal() +
+  scale_color_viridis_d() +
+  labs(title = "Races with higher rates of Extreme Poverty tend to have higher rates of Drug Related Deaths", subtitle = "Health Disparity Data for King County 2012-2016", caption = "Data from King County Health Disparities Dashboard:\n https://www.communitiescount.org/health-disparities-dashboard", x = "Percent below <200% Poverty Status (%)", y = "Age-Adjusted Drug-Related Death Rate (per 100k)", color = "Race/Ethnicity")
+```
+
+Looking at the final Information visualization, we see a positive
+correlation between drug-related death rates and poverty status. For the
+most part, racial groups with higher percent of low (\<200%) poverty
+status also had higher rates of drug-related deaths. The exception to
+this is that the American Indian/Alaska Native group had by far the
+**highest** drug-related death rate (54.1 per 100k age-adjusted), over
+2x the second highest (African American - 22.4) despite being the group
+with the **second highest** value (42.0%) for extreme poverty prevalence
+(with African American being the group with the highest - 44.6%). This
+shows us a general trend in the correlation between the features but
+also highlights how it differs across groups.
+
+## Analysis of Treatment Episode Admissions Data
+
+### Questions
+
+Based on the correlation above, we explored the relationship in respect to age groups in order to explore what age-groups are more or less impacted.
+
+- How does age at first substance use vary by income source?
+- How does age at first substance use vary by race?
+- Which age group is most impacted by the trend shown by the Health Disparities Data Analysis?
+
+### Treatment Episode Admissions Data
+
+For this analysis, we used treatment episode admissions data made available by the [Substance Abuse and Mental Health Services Administration(SAMHSA)](https://www.samhsa.gov/data/data-we-collect/teds-treatment-episode-data-set/datafiles). This data provides demographic, clinical, and substance use characteristics of persons admitted to substance use treatment services. Our population of interest here is admissions data in Washington state, so we filtered using the STFIPS column as shown below. Because the dataset is already specifically from 2016 instead of a wide range of years like the health disparities dataset, there was no need to do any additional filtering. However, one limitation is that we were only able to narrow down the range of the previous data analysis to 2012-2016 instead of only 2016.
+
+```{r}
+treatment_data <- read.csv("tedsa_puf_2016.csv")
+treatment_data |> glimpse()
+
+```
+
+```{r}
+# Dataset 2: 
+treatment_data_wa <- treatment_data |>
+  filter(STFIPS == 53)
+
+glimpse(treatment_data_wa)
+
+```
+
+#### Data Preparation - Treatment Episode Admissions Data
+
+Our goal is to explore the relationship between income source and racial groups in terms of age of first substance use. To do this, we visualized and summarized the proportion of admissions based on income source and age groups on multiple graphs representing each racial group.
+
+We first removed all of the missing/unknown data in FRSTUSE1: Age at first use, PRIMINC: Source of income/support, and RACE: Race because
+missing/unknown data will not help us find a trend among the variables. We acknowledge that this will not fully represent that data, but at the same time, including the missing data will make it difficult for us to fully visualize the existing data and compare the trends between the groups. Then, since each variable in this dataset is numbered based on the key provided in the codebook, we relabeled each level of the three variables as shown below. We decided to categorize age at first use into two groups labeled youth and adult in the hopes of a more prominent trend across racial and income groups. We initially tried analyzing smaller age groups that were given by the dataset, but the distinction did not help us find a significant trend between income, race, and age groups. Thus, we decided to divide the groups based on whether they are legally adults or not to better visualize the differences and similarities in percentage of admitted youth across different racial groups.
+
+```{r}
+treatment_clean <- treatment_data_wa |>
+  filter(!is.na(PRIMINC), !is.na(FRSTUSE1), !is.na(RACE)) |>
+  filter(PRIMINC > 0 & PRIMINC != 4, FRSTUSE1 > 0) |>
+  filter(RACE %in% c(1, 2, 4, 5, 6)) |>
+  mutate(Age_Group = case_when(
+    FRSTUSE1 %in% c(1,2,3) ~ "Youth",
+    TRUE ~ "Adult"
+  ),
+    Income_Source = case_when(
+      PRIMINC == 1 ~ "Wages / Salary",
+      PRIMINC == 2 ~ "Public Assistance",
+      PRIMINC == 3 ~ "Retirement / Disability",
+      PRIMINC == 5 ~ "No Income",
+    ),
+    Race_Label = case_when(
+      RACE == 1 ~ "Alaska Native",
+      RACE == 2 ~ "American Indian",
+      RACE == 4 ~ "Black / African American",
+      RACE == 5 ~ "White",
+      RACE == 6 ~ "Asian"
+      )
+    )
+  
+glimpse(treatment_clean)
+```
+
+### Results: Information Visualization
+
+For this dataset, we wanted to explore whether the primary source of
+financial support is associated with the age at which individuals first
+used their primary substance, and whether these patterns differ across
+racial groups.
+
+We created a proportional stacked bar chart using `ggplot()` and
+`geom_bar(position = "fill")`. We mapped Income_Source, which is based
+off of the primary source of income/support (`PRIMINC`) in the dataset,
+to the x-axis and Age_Group, which is based off of age at first use
+(`FRSTUSE1`) in the dataset, to the fill aesthetic. We also used
+`facet_wrap()` to separate the visualization into panels by Race_Label,
+which is based off of race (`RACE`) in the dataset.
+
+We chose a proportional stacked bar chart because it allows us to
+compare the relative distribution of age-at-first-use categories across
+different sources of financial support. Using separate panels for racial
+groups also allows us to examine whether the relationship between
+financial support and age at first use varies across racial groups.
+
+There are two tools outside of class that we used to increase
+readability of the information visualization, and they are noted at the
+bottom of this report.
+
+```{r}
+#| fig-alt: "Stacked Barchart of Treatment Episode Admissions Data in Washintgon for 2016 shows that the proportion of first substance use at youth is inconsistent for admissions with no income across the three racial groups: White, Black/African American, and American Indian."
+
+treatment_clean |>
+  ggplot(aes(
+    x = Income_Source,
+    fill = Age_Group
+  )) +
+  geom_bar(position = "fill") +
+  facet_wrap(~ Race_Label) +
+  labs(
+    title = "Youth Substance Abuse patterns vary among ethnic groups",
+    x = "Primary Source of Income",
+    y = "Proportion of Admissions",
+    fill = "Age at First Use"
+  ) +
+  scale_y_continuous(
+    labels = scales::percent
+  ) +
+    scale_fill_viridis_d() +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    ))
+  
+```
+
+One key takeaway is that there was not a single, strong correlation between age of first substance use and primary source of income across
+different racial groups. For example, none of the admissions supported by public assistance in the American Indian group consisted of people
+who experienced first substance use during youth. On the other hand, out of the Black / African American group, 50% of the public assistance
+group consisted of people who experienced first substance use during youth, which is the greatest proportion out of all income groups in the
+African American group. Thus, primary source of income is not a sufficient standalone indicator for age of first substance use.
+
+## Comparing Both Datasets
+
+### Joining Health Disparities and Treatment Admissions
+
+We used case_when() to match the race and ethnicity in the treatment data to the groups used in the dashboard, since the two datasets label
+groups differently and can't be compared. Then, we used summarize() to find the percent of each group's admissions with an opioid as the main
+substance, because percentages will account for the different group sizes and counts would not. Lastly, we used inner_join() to combine the
+result with the dashboard's death rate columns, so that all the measures could be in one data frame.
+
+```{r}
+teds_summary <- treatment_data_wa |>
+  filter(SUB1 != -9, ETHNIC != -9, RACE != -9) |>
+  mutate(
+    Race2 = case_when(
+      ETHNIC %in% c(1,2,3,5) ~ "Hispanic",
+      RACE %in% c(1,2) ~ "American Indian/Alaska Native",
+      RACE %in% c(3,6) ~ "Asian",
+      RACE == 4 ~ "African American",
+      RACE == 9 ~ "Native Hawaiian/Pacific Islander",
+      RACE == 8 ~ "Multiple race",
+      TRUE ~ NA_character_),
+    
+  opioid_primary = SUB1 %in% c(5, 6,7)) |>
+  
+  filter(!is.na(Race2)) |>
+  
+  group_by(Race2) |>
+  
+  summarize(
+    admissions = n(),
+    pct_opioid = mean(opioid_primary) * 100 ) |>
+  
+  filter(admissions >= 100)
+
+combined <- health_clean |>
+  select(Race2, 'Drug-related') |>
+  inner_join(teds_summary, by = "Race2") |>
+  drop_na()
+
+combined
+```
+
+We calculated Spearman's rank correlation, which is a statistic we did not use in class. This method compares how the groups rank on two
+measures from -1 meaning opposite ranking to 1 meaning matching ranking, with 0 meaning no consistent match and with rho being the correlation coefficient. We used it instead of Pearson's correlation because it only uses the order of the groups, so American Indian/Alaska Native's very high death rate doesn't pull the results toward itself.
+
+```{r}
+combined |>
+  summarize(rho = cor(`Drug-related`, pct_opioid, method = "spearman"))
+```
+
+We made a scatter plot of the death rate against the opioid admission percentage.The drug-related death rate 
+is on the x-axis and the percent of opioid treatment admissions on the y-axis, so each point is one racial or
+ethnic group. We chose a scatter plot because it shows how the groups compare on both measures at once, and adding poverty as point size lets us see all three measures in one plot.
+
+```{r}
+#| fig.alt: "Scatterplot of five racial and ethnic groups. The horizontal axis is King county drug-related death rate and the vertical axis is the percent of Washington treatment admissions with an opioid as the primary substance. American Indian/Alaska Native is the highest on both axes. The other four groups show no clear upwards pattern. Asian and Native Hawaiian/ Pacific Islander have low death rates but fairly high opioid shares, while Hispanic has the lowest opioid share."
+
+group_colors <- c(
+  "African American" = "#E69F00",
+  "American Indian/Alaska Native" = "#D55E00",
+  "Asian" = "#0072B2",
+  "Hispanic" = "#009E73",
+  "Native Hawaiian/Pacific Islander" = "#CC79A7"
+)
+
+combined |>
+  ggplot(aes(
+    x = `Drug-related`,
+    y = pct_opioid,
+    fill = Race2
+  )) +
+  geom_point(
+    shape = 21,
+    size = 6,
+    stroke = 1.2,
+    alpha = 0.85,
+    color = "white"
+  ) +
+  scale_fill_manual(values = group_colors) +
+  theme_minimal() +
+  labs(
+    title = "Groups with higher drug-death rates also have more opioid-driven treatment admissions",
+    subtitle = "Drug related death rates and opioid treatment admissions show  a weak realtionship across groups",
+    caption = "Source: King Country Health Disparities Dashboard: SAMHSA TEDS-A 2016",
+    x = "Age-adjusted drug-related death rate (per 100k)",
+    y = "% of WA admissions with opioids as primary substance",
+    size = "% below 200% poverty",
+    fill = "Race/Ethnicity"
+  )
+```
+
+### Results: Information Visualization
+
+From the final information visualization, we can see a weak positive
+relationship between drug-related death rates and the percent of the
+opioid treatment admissions at Spearman's rho = 0.2. American Indian/
+Alaska Native has both the highest death rate at 54.1k per 100k and the
+highest share of opioid admissions at 32.9%, but the other groups don't 
+follow the same pattern. Asian has the lowest death rate at 2.3 but 
+28.4% opioid admissions, while Hispanic has the lowest opioid
+share at 21.9%, despite a higher death rate at 9.6. This shows that a
+group's death rate is not necessarily related to opioids being the main
+reason for starting treatment.
+
+## Conclusion
+
+We wanted to address how health disparities across demographic groups
+relate to drug use for those groups. In King County, groups with higher
+rates of extreme poverty generally also had higher drug-related death
+rates, although American Indian/Alaska Native was the main exception as
+it had by far the highest death rate at 54.1 which is much higher than its
+poverty rate of 42.0% alone would suggest. When this was joined to the 
+Washington treatment data, the relationship across groups was weak with the
+spearman's correlation result, rho = 0.2. American Indian/Alaska Native
+also had the highest portion of opioid admissions at 32.9%, but other
+racial/ethnic groups did not follow the same pattern. For example,
+Asians had the lowest death rate but one of the higher opioid portions.
+Our chart of age at first substance abuse use by income source and race
+was based on relatively fewer admission because Washington reports
+income source for only 77 of its 58,528 records, so we were not able
+to identify a reliable pattern for income source across different
+racial/ethnic groups. These results suggest that poverty lines up with
+drug-related deaths for most groups, but a group's health disparity
+alone can not predict the kind of drug use that would lead to
+treatments.
+
+We are also to approach the datasets carefully, because the dashboard
+data are five-year group rates for King county, and broad racial and
+ethnic categories can hide the larger differences in a group. This means
+we may underestimate disparities inside groups like "Asian" or
+"Hispanic," while the more vague "Multiple race" is missing a poverty
+value, so it is left out of our comparisons. Another point to consider
+how the treatment data counts admission, they are only considering
+number of admission not individual people, so if someone was admitted
+multiple times, it would not account for it. This means the drug use in
+groups with less access to treatment is most likely underestimated and
+overestimate how common opioids are overall, since there are people that
+were most likely admitted more than once. Joining the two datasets also
+creates another limitation since the death and poverty rates are from
+King County from 2012 to 2016, while the admissions are statewide for
+2016.
+
+Going forward, we would use datasets that have data from the same place
+and timeline, so when the data is joined it compares like data which
+would help with more accurate conclusions. We would also like to include
+more detailed demographic groups instead of vague, generalized groups so
+that our data isn't based on only five points, and to compare more
+substances as well because just opioid use does not give allow us to
+make accurate conclusions about overall drug use. Additionally, adding
+data about access to treatment would also help us see whether differences
+in treatment admissions reflect differences in drug use and who is able
+to get the treatment needed.
+
+## Project Summary & Coding Notes
+
+Group Members: Lucy Waddell, Akari Iwamoto, Jaspreet Khatkar Section &
+TA: Section CF \| TA: Josh Perez Data Sources Links: [Health Disparities
+Dashboard](https://www.communitiescount.org/health-disparities-dashboard),
+[TEDS-A](https://www.samhsa.gov/data/data-we-collect/teds-treatment-episode-data-set/datafiles/teds-a-2016)
+
+### Basic Tools (Course Materials):
+
+- `read_tsv()`, `filter()`, `select()`, `mutate()`, `group_by()`,
+  `summarize()`, `pivot_wider()`, `facet_wrap()`
+
+### Intermediate Tools
+
+- `inner_join()` We ultimately decided to use the inner:join function in
+  order to produce a single information visualization that contains
+  information from both the health disparities dataset and the
+  admissions dataset. Specifically, we combined the drug-related death rates
+  from the health disparities dataset and the percent of opioid admissions 
+  from the treatment admissisions dataset based on race, which was the common
+  variable that enabled us to join the two datasets into one dataframe. One alternative
+  but less ideal way of analysis would be to only use the treatment admissions dataset
+  and observe the income source pattern in relation to other features such as race and
+  drug sue. However, this is not ideal because the income source feature is missing
+  for almost all Washington admissions, and the death rates in the health disparities
+  dataset measure a serious drug-related outcome for each group. Thus, we decided
+  to use the inner_join function in order to produce the final information visualization
+  that illustrates the relationship between drug-related death rates and opioid treatment
+  admissions across racial and ethnic groups.
+
+### Outside Tools
+
+- `scale_color_viridis_d()` We wanted to use a color palette that was
+  accessible to color-blind viewers. The example project report used
+  this and we used it in class content, so we looked up a couple of the
+  variations then settles on this.
+
+- `geom_text()` We wanted to add labels to our diagram to make it easier
+  to read and understand. I looked online for a way to do this and ended
+  up using the R Graph Gallery's
+  [article](https://r-graph-gallery.com/275-add-text-labels-with-ggplot2.html)
+  about text labels and looked at the references to successfully add
+  labels with `geom_text()`
+
+- `scale_y_continuous(labels = scales::percent)` We wanted to improve
+  the readability for the information visualization for the admissions
+  data, so we referenced [the ggplot2
+  website](https://ggplot2.tidyverse.org/reference/scale_continuous.html)
+  and converted proportion given by the data into percentage.
+
+- `axis.text.x = element_text(angle = 30, hjust = 1)` We wanted to
+  improve the readability for the information visualization for the
+  admissions data because the x-axis labels kept overlapping with each
+  other. Based on [this
+  page](https://ggplot2.tidyverse.org/reference/theme.html) on theme
+  from ggplot2 referenced below, we decided to reformat the x-axis
+  labels and make it diagonal without overlap.
+
+- `cor(method = "spearman")` (Spearman Rank Correlation) After joining
+  the two dataset, we were left with one row per group, with a
+  drug-related death rate and a percent of opioids treatment admissions.
+  We used cor() with method="spearman” on those two columns. R ranks the
+  five groups on each measure: 1 being the lowest value and 5 being the
+  highest, and then it measures how closely the two sets of ranks match.
+  For example, American Indian/Alaska Native ranked 5 on both measures,
+  while Asian ranked 1 on death rate but 3 on opioid shares, so the code
+  outputs one number: 0.2. We used it because we wanted to know whether
+  the groups with higher death rates are also the groups with more
+  treatment admissions which addresses group ranking. Another reason to
+  use Spearman’s method over Pearson’s is because we have an extreme
+  value; American Indian/Alaska Native’s death rate at 54.1 per 100k
+  which is twice as more as the next group in the ranking. Pearson’s
+  correlation uses the raw values which means that one outstanding value
+  would heavily influence the results, while Spearman only uses the
+  order so that group counts as first place. Also, because one rate is
+  per 100k and the other is a percentage of admissions, so comparing
+  ranks avoids treating the sizes of the two scales as equal. Using a
+  ranking system also removes any assumptions of the relationship
+  following a straight line. We used [this
+  website](https://www.geeksforgeeks.org/r-language/spearman-correlation-testing-in-r-programming/)
+  to successfully use these skills.
+  
+  
